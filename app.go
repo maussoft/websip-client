@@ -44,6 +44,7 @@ type App struct {
 	ctx    context.Context
 	site   *url.URL
 	client *http.Client
+	audio  *audio
 
 	mu        sync.Mutex
 	visible   bool // whether the window is up, as far as we have put it there
@@ -55,7 +56,7 @@ type App struct {
 }
 
 func NewApp(site *url.URL) *App {
-	return &App{
+	app := &App{
 		site: site,
 		// The window opens with the app, so the tray's toggle starts from a
 		// window that is up rather than one that is put away.
@@ -64,6 +65,8 @@ func NewApp(site *url.URL) *App {
 		// leave the user staring at a spinner.
 		client: &http.Client{Timeout: 8 * time.Second},
 	}
+	app.audio = newAudio()
+	return app
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -85,10 +88,14 @@ func (a *App) startup(ctx context.Context) {
 	})
 
 	a.startTray()
+	// The microphone is the page's to see, and this is the half of that which
+	// lives out here: what to say when there is not one.
+	a.audio.start(ctx)
 	a.catchInterrupt()
 }
 
 func (a *App) shutdown(ctx context.Context) {
+	a.audio.shutdown()
 	a.stopTray()
 	// Mostly for the Linux side, which is holding a DBus connection open.
 	wruntime.CleanupNotifications(ctx)
@@ -185,19 +192,10 @@ func (a *App) quit() {
 	wruntime.Quit(a.ctx)
 }
 
-// onRing is the page telling us its ringer changed. Wails hands the payload
-// back as whatever JSON.parse made of it, so it goes back through JSON rather
-// than being picked apart by hand.
+// onRing is the page telling us its ringer changed.
 func (a *App) onRing(data ...interface{}) {
-	if len(data) == 0 {
-		return
-	}
-	raw, err := json.Marshal(data[0])
-	if err != nil {
-		return
-	}
 	var r ring
-	if err := json.Unmarshal(raw, &r); err != nil {
+	if !decodeEvent(data, &r) {
 		return
 	}
 
@@ -238,13 +236,36 @@ func (a *App) onRing(data ...interface{}) {
 	// The caller id is the whole point of the notice. A window that is put away
 	// in the tray shows none of the page's own ringing, so this is all the user
 	// gets to decide whether to come and answer it.
+	body := ringBody(r)
+
+	// And if there is nothing to answer it with, that is worth knowing before
+	// the button is pressed rather than after. All the page can say once the
+	// press has failed is that audio would not start.
+	if a.audio.missingMicrophone() {
+		body += "\nNo microphone found, so this call cannot be answered."
+	}
+
 	if err := wruntime.SendNotification(a.ctx, wruntime.NotificationOptions{
 		ID:    ringNotificationID,
 		Title: "Incoming call",
-		Body:  ringBody(r),
+		Body:  body,
 	}); err != nil {
 		wruntime.LogWarning(a.ctx, "could not announce the call: "+err.Error())
 	}
+}
+
+// decodeEvent unpacks what a page sent over the bridge. Wails hands the payload
+// back as whatever JSON.parse made of it, so it goes back through JSON rather
+// than being picked apart by hand.
+func decodeEvent(data []interface{}, into interface{}) bool {
+	if len(data) == 0 {
+		return false
+	}
+	raw, err := json.Marshal(data[0])
+	if err != nil {
+		return false
+	}
+	return json.Unmarshal(raw, into) == nil
 }
 
 // ringBody is who is calling, in the words the page would use. The name and

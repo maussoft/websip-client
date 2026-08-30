@@ -156,6 +156,38 @@ the tray is exactly such a refusal, so on its own it wedges the program shut:
 neither the tray's Quit nor Ctrl-C can get out. `app.go` keeps a `quitting` flag
 for that, and catches the interrupt itself so that Ctrl-C means what it says.
 
+## When there is no microphone
+
+Left to itself the page fails the way a page has to. `getUserMedia` rejects
+inside the click that answered the call, the console pane gets a line saying
+audio would not start, and the phone lands in an error state whose only exit is
+a reload: the call button is disabled there, so a call that is still ringing
+can no longer be answered. In a browser tab that is survivable. In a window
+that spends its life in the tray it is not.
+
+`audiobridge.js` is the app's answer, and the client puts it into the page
+rather than the server serving it. It wraps `getUserMedia`, counts what
+`enumerateDevices` will admit to, and does three things with that:
+
+- A capture that fails becomes a notification in plain words. `NotFoundError`
+  is nothing to record with, `NotReadableError` is another program holding the
+  microphone, `NotAllowedError` is the system refusing. That notice is the only
+  sign of the failure when the window is put away.
+- An incoming call announced while the device list is empty says so in the
+  notice itself, so the caller id is not the only thing you know before
+  deciding whether to go and answer.
+- The phone is put back on the line afterwards, through the page's own
+  `setState`, so the button can be pressed again once the microphone is there.
+
+The script goes in through `WindowExecJS` and is offered again every second,
+because the window navigates from the loading page to the site and can reload
+after that, and Wails reports neither. It stops at its first line once it is
+in, so repeating the offer costs a guard. What it has to say comes back over
+the same postMessage bridge the ring uses, and under the same origin rule.
+
+There is no device picker, and adding one would be offering a choice the
+webviews do not have; see below.
+
 ## The menu bar
 
 There is no menu on Windows or Linux. The page is a phone and has its own
@@ -172,8 +204,15 @@ standard system roles and nothing else.
 These come from the webviews, not from the app, and the page degrades on its
 own where they bite:
 
-- `setSinkId`, which the page uses to choose an earpiece, is not implemented
-  in WKWebView, so output device selection does nothing on macOS.
+- `setSinkId`, which the page uses to choose an earpiece, is implemented in
+  neither WKWebView nor WebKitGTK, so the page's output picker does nothing on
+  macOS or Linux and both follow the system's own default. WebKitGTK offers no
+  `audiooutput` devices from `enumerateDevices` either, so there is nothing to
+  pick from in the first place.
+- WebKitGTK names no capture device until capture has been allowed once, and
+  offers a single unnamed stand-in for however many are plugged in. The app
+  reads that as "there is at least one", which is all it needs, and leaves the
+  choice of which one to the system.
 - The Screen Wake Lock API is not implemented in WKWebView or WebKitGTK. On a
   desktop this mostly does not matter; a machine may still sleep mid-call if
   its own power settings say so.
@@ -182,6 +221,8 @@ own where they bite:
 
     main.go             window, options, and the site's address
     app.go              the reachability probe, the ring, and the notification
+    audio.go            what to say when the microphone will not start
+    audiobridge.js      the page's half of that, injected into the site
     tray.go             the tray icon, its menu, and the ringing icon
     menu.go             the macOS menu bar, and nothing on the other two
     mainthread_*.go     getting onto the main thread, which only macOS needs
