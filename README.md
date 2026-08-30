@@ -47,18 +47,47 @@ machines that do not already have it.
 
     wails build -platform darwin/universal
 
-The result is `build/bin/belfabriek.app`. An unsigned build runs locally but
+The result is `build/bin/websocket-audio-client.app`. An unsigned build runs locally but
 Gatekeeper will stop it on anyone else's machine. To distribute it, sign with
 the hardened runtime and the entitlements in `build/darwin/entitlements.plist`,
 then notarise:
 
     codesign --deep --force --options runtime \
       --entitlements build/darwin/entitlements.plist \
-      --sign "Developer ID Application: ..." build/bin/belfabriek.app
+      --sign "Developer ID Application: ..." build/bin/websocket-audio-client.app
 
 `com.apple.security.device.audio-input` is not optional there. Under the
 hardened runtime the microphone stays silent without it, with no error the
 page can see.
+
+## Releasing
+
+    scripts/release.sh [major|minor|build|X.Y.Z] [--dry-run]
+
+`build` is the default and bumps the patch number. The version comes from the
+latest `v*` tag, or from `wails.json` when there are no tags yet, and is written
+back into `wails.json` before the build so the Windows binary and its installer
+carry the version they were released under. The script insists on `main` and a
+clean tree, then builds, packages, commits the bump, tags, pushes and creates
+the github release.
+
+What it attaches, and what it cannot:
+
+    websocket-audio-client-<v>-linux-amd64-webkit4.1.tar.gz
+    websocket-audio-client-<v>-windows-amd64.zip
+    websocket-audio-client-<v>-windows-amd64-installer.exe
+    SHA256SUMS
+
+Windows cross-compiles from Linux, binary and installer both, because Wails'
+Windows backend is pure Go. macOS does not: Wails refuses to cross-compile it
+and `webview_darwin.go` is Objective-C against the macOS SDK, so a macOS build
+has to come from a Mac. The Linux archive is named for the webkit2gtk series it
+was built against, since the 4.0 and 4.1 sonames are not interchangeable and one
+machine can only produce one of them.
+
+The github workflow builds all four targets on every push and keeps them as
+workflow artifacts. It no longer cuts releases, that being this script's job,
+but it is where a macOS build can be picked up from.
 
 ## Microphone permissions
 
@@ -87,6 +116,46 @@ In all three cases the microphone is handed only to `https://ws.belfabriek.app`
 and only for audio. A request for a camera, or from any other origin, is
 refused.
 
+## The tray, and being told about a call
+
+The app lives in the system tray. It opens showing the window, because a phone
+put away before it has ever been used is a phone nobody knows is running. From
+then on the close button only puts it away again, quitting is done from the tray
+menu, and clicking the icon toggles the window. A phone that has been closed
+still has to be able to ring, which is the whole reason for the arrangement.
+
+Wails v2 has no tray of its own, so that part is `fyne.io/systray`. It is pure
+Go on Windows and Linux, a Win32 notification icon and a DBus
+StatusNotifierItem respectively, so it costs the Windows cross-build nothing.
+Only macOS needs cgo there, and a Mac build is native anyway. On Linux the icon
+needs a StatusNotifierItem host: KDE and XFCE have one, and GNOME needs the
+AppIndicator extension.
+
+When a call arrives the window is raised, a notification goes up carrying the
+caller id, and the tray icon and its tooltip turn amber. The notification is
+clickable and brings the window up too, for the window managers that will not
+let an application take focus for itself.
+
+The page has to say so for any of that to happen, and it is served from another
+origin, so it cannot use the bindings: those are injected on the app's own
+origin only. It emits a `phone:ring` event over the webview's own postMessage
+bridge instead, which is a platform API and so is reachable from any page the
+webview has loaded. Wails drops that message unless the origin is named in
+`BindingsAllowedOrigins`, which `main.go` sets to the one site and nothing else,
+the same rule the microphone is handed out under. The other half lives in the
+server's `web/app.js`, in `sendDesktopRing`.
+
+The caller id travels with the event, because the app cannot read it out of the
+page. A telephone call arrives as an active peer one frame before its caller id
+does, the server sending `state` and then `info`, so the page holds the event
+back for a moment and lets the name catch up rather than announcing nobody.
+
+Wails asks `OnBeforeClose` before it will quit as well as before it will close a
+window, and takes a refusal from either as "leave everything alone". Closing to
+the tray is exactly such a refusal, so on its own it wedges the program shut:
+neither the tray's Quit nor Ctrl-C can get out. `app.go` keeps a `quitting` flag
+for that, and catches the interrupt itself so that Ctrl-C means what it says.
+
 ## The menu bar
 
 There is no menu on Windows or Linux. The page is a phone and has its own
@@ -112,9 +181,13 @@ own where they bite:
 ## Layout
 
     main.go             window, options, and the site's address
-    app.go              the reachability probe the loading page waits on
+    app.go              the reachability probe, the ring, and the notification
+    tray.go             the tray icon, its menu, and the ringing icon
     menu.go             the macOS menu bar, and nothing on the other two
+    mainthread_*.go     getting onto the main thread, which only macOS needs
     webview_linux.go    WebKitGTK: media-stream setting and permission handler
     webview_darwin.go   WKWebView: the media capture delegate method
     webview_windows.go  nothing to do, plus the autoplay flag
     frontend/dist/      the loading page, and only the loading page
+    build/tray/         the two tray icons, idle and ringing
+    scripts/release.sh  bump, build, tag, and publish to github

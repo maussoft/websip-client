@@ -1,2 +1,4 @@
 build/bin/
 frontend/wailsjs/
+dist/
+build/windows/installer/tmp/

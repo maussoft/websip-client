@@ -1,4 +1,4 @@
-// Command belfabriek is a desktop wrapper around the belfabriek web phone.
+// Command websocket-audio-client is a desktop wrapper around a web phone.
 //
 // The window shows nothing of its own: it loads https://ws.belfabriek.app/
 // straight into the platform's webview, so the page runs on its real origin
@@ -24,6 +24,9 @@ import (
 // the microphone is ever handed to; see webview_linux.go and webview_darwin.go.
 const siteURL = "https://ws.belfabriek.app/"
 
+// appName is what the window, the tray and the desktop entry all call this.
+const appName = "websocket-audio-client"
+
 //go:embed all:frontend/dist
 var assets embed.FS
 
@@ -39,7 +42,13 @@ func main() {
 	app := NewApp(site)
 
 	err = wails.Run(&options.App{
-		Title: "websocket-audio-client",
+		Title: appName,
+
+		// The tray is where this app lives, but it opens showing the window:
+		// a phone put away before it has been used once is a phone nobody
+		// knows is running. From then on the close button only puts it away
+		// again, and quitting is done from the tray menu.
+		OnBeforeClose: app.closeToTray,
 
 		// The page draws a 390px phone up to 760px tall inside 16px of
 		// padding, so this is that card with a little air around it.
@@ -52,6 +61,12 @@ func main() {
 		// resize does not flash white.
 		BackgroundColour: &options.RGBA{R: 10, G: 12, B: 15, A: 255},
 
+		// The phone is served from an origin of its own, and Wails drops IPC
+		// from any origin but the asset server's. The ring arrives that way, so
+		// the one site this app is a window onto is named here, and nothing
+		// else is: the same rule the microphone is handed out under.
+		BindingsAllowedOrigins: site.Scheme + "://" + site.Host,
+
 		AssetServer: &assetserver.Options{Assets: assets},
 		Menu:        appMenu(),
 		Bind:        []interface{}{app},
@@ -62,17 +77,17 @@ func main() {
 		// A second copy of a phone would register a second time and fight the
 		// first over incoming calls, so raise the window that already exists.
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId:               "app.belfabriek.desktop",
+			UniqueId:               "io.github.mevdschee.websocket-audio-client",
 			OnSecondInstanceLaunch: app.secondInstanceLaunch,
 		},
 
 		Linux: &linux.Options{
 			Icon:        icon,
-			ProgramName: "belfabriek",
+			ProgramName: appName,
 		},
 		Mac: &mac.Options{
 			About: &mac.AboutInfo{
-				Title:   "belfabriek",
+				Title:   appName,
 				Message: "Two party opus calls over a websocket.",
 				Icon:    icon,
 			},

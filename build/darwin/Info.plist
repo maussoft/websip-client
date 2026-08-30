@@ -8,7 +8,7 @@
         <key>CFBundleExecutable</key>
         <string>{{.OutputFilename}}</string>
         <key>CFBundleIdentifier</key>
-        <string>app.belfabriek.desktop</string>
+        <string>io.github.mevdschee.websocket-audio-client</string>
         <key>CFBundleVersion</key>
         <string>{{.Info.ProductVersion}}</string>
         <key>CFBundleGetInfoString</key>
@@ -24,6 +24,6 @@
         <key>NSHumanReadableCopyright</key>
         <string>{{.Info.Copyright}}</string>
         <key>NSMicrophoneUsageDescription</key>
-        <string>belfabriek uses the microphone to carry your voice during a call.</string>
+        <string>websocket-audio-client uses the microphone to carry your voice during a call.</string>
     </dict>
 </plist>

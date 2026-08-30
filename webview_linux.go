@@ -30,8 +30,8 @@ static gboolean showing_allowed_host(WebKitWebView *view) {
     if (strncmp(host, allowed_host, length) != 0) {
         return FALSE;
     }
-    // Only a whole label matches, so evil-ws.belfabriek.app.example.com cannot
-    // pass by sharing a prefix.
+    // Only a whole label matches, so a longer host that merely starts with the
+    // allowed one cannot pass by sharing a prefix.
     char after = host[length];
     return after == '\0' || after == '/' || after == ':' || after == '?' || after == '#';
 }

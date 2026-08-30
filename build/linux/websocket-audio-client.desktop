@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=belfabriek
+Name=websocket-audio-client
 Comment=Two party opus calls over a websocket
-Exec=belfabriek
-Icon=belfabriek
+Exec=websocket-audio-client
+Icon=websocket-audio-client
 Terminal=false
 Categories=Network;Telephony;
-StartupWMClass=belfabriek
+StartupWMClass=websocket-audio-client

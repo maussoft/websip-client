@@ -7,8 +7,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# Releases are cut by scripts/release.sh, which builds and uploads from a
+# developer machine, so this workflow only ever checks that the four targets
+# still compile. The artifacts it leaves behind are where a macOS build comes
+# from, that being the one target a Linux box cannot produce.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -74,31 +78,16 @@ jobs:
         run: |
           cd build/bin
           case "${{ runner.os }}" in
-            Linux)   tar czf belfabriek-${{ matrix.name }}.tar.gz belfabriek ;;
-            macOS)   ditto -c -k --keepParent belfabriek.app belfabriek-macos-universal.zip ;;
-            Windows) 7z a belfabriek-windows-amd64.zip belfabriek.exe ;;
+            Linux)   tar czf websocket-audio-client-${{ matrix.name }}.tar.gz websocket-audio-client ;;
+            macOS)   ditto -c -k --keepParent websocket-audio-client.app websocket-audio-client-macos-universal.zip ;;
+            Windows) 7z a websocket-audio-client-windows-amd64.zip websocket-audio-client.exe ;;
           esac
 
       - uses: actions/upload-artifact@v4
         with:
-          name: belfabriek-${{ matrix.name }}
+          name: websocket-audio-client-${{ matrix.name }}
           path: |
             build/bin/*.tar.gz
             build/bin/*.zip
             build/bin/*installer*.exe
           if-no-files-found: error
-
-  release:
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: dist/*
-          draft: true
-          generate_release_notes: true
