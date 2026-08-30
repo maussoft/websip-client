@@ -1,0 +1,120 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>belfabriek</title>
+<style>
+  /* The phone's own palette, so the hand-over is not a change of scene. */
+  :root {
+    --bg: #0a0c0f;
+    --text: #dfe5ec;
+    --dim: #7d8895;
+    --green: #35d07f;
+    --red: #ef4f4f;
+    --edge: #262d36;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: radial-gradient(1200px 600px at 50% -10%, #16202b 0%, var(--bg) 60%);
+    color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    /* Nothing here is a document, so nothing here is worth selecting. */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .splash { display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 300px; }
+
+  .mark { width: 56px; height: 56px; fill: var(--green); }
+  /* Breathing, not spinning: the wait is usually over before one cycle ends. */
+  .waiting .mark { animation: breathe 1.8s ease-in-out infinite; }
+  @keyframes breathe { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  .failed .mark { fill: var(--red); opacity: .6; animation: none; }
+
+  .brand {
+    font-size: 10px;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+  .status { text-align: center; color: var(--dim); min-height: 2.9em; }
+  .failed .status { color: var(--text); }
+
+  .retry {
+    appearance: none;
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    padding: 9px 22px;
+    background: var(--green);
+    color: #06210f;
+    font: 600 13px/1 inherit;
+    letter-spacing: .04em;
+    cursor: pointer;
+  }
+  .retry:hover { filter: brightness(1.08); }
+  .waiting .retry { display: none; }
+</style>
+
+<div class="splash waiting" id="splash">
+  <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.4.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.5.6 3.6.1.4 0 .7-.2 1l-2.3 2.2z"/>
+  </svg>
+  <div class="brand">belfabriek</div>
+  <p class="status" id="status">Connecting&hellip;</p>
+  <button class="retry" id="retry" type="button">Try again</button>
+</div>
+
+<script>
+  // A holding page, and only that. It asks Go whether the phone is answering
+  // and then steps out of the way, because the phone has to run on its own
+  // origin for the microphone and the call socket to work at all.
+  const FALLBACK_URL = "https://ws.belfabriek.app/";
+  const splash = document.getElementById("splash");
+  const status = document.getElementById("status");
+  const retry = document.getElementById("retry");
+
+  function fail(message) {
+    splash.className = "splash failed";
+    status.textContent = message;
+  }
+
+  // The bindings arrive with the runtime script Wails injects, a moment after
+  // this page parses. If they never turn up, going straight to the site is a
+  // better outcome than sitting on a splash screen forever.
+  function whenBound(timeoutMs) {
+    return new Promise((resolve, reject) => {
+      const deadline = Date.now() + timeoutMs;
+      (function poll() {
+        if (window.go?.main?.App?.CheckSite) return resolve();
+        if (Date.now() > deadline) return reject();
+        setTimeout(poll, 25);
+      })();
+    });
+  }
+
+  async function connect() {
+    splash.className = "splash waiting";
+    status.textContent = "Connecting…";
+
+    try {
+      await whenBound(3000);
+    } catch {
+      window.location.replace(FALLBACK_URL);
+      return;
+    }
+
+    const site = await window.go.main.App.CheckSite();
+    if (site.error) {
+      fail(site.error + " Check your connection and try again.");
+      return;
+    }
+    window.location.replace(site.url);
+  }
+
+  retry.addEventListener("click", connect);
+  connect();
+</script>

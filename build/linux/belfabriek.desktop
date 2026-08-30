@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=belfabriek
+Comment=Two party opus calls over a websocket
+Exec=belfabriek
+Icon=belfabriek
+Terminal=false
+Categories=Network;Telephony;
+StartupWMClass=belfabriek

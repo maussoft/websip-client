@@ -1,0 +1,18 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "belfabriek",
+  "outputfilename": "belfabriek",
+  "frontend:install": "",
+  "frontend:build": "",
+  "wailsjsdir": "./frontend",
+  "author": {
+    "name": "Maurits van der Schee"
+  },
+  "info": {
+    "companyName": "belfabriek",
+    "productName": "belfabriek",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright © 2026 Maurits van der Schee",
+    "comments": "Two party opus calls over a websocket"
+  }
+}
