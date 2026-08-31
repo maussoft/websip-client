@@ -27,13 +27,15 @@ const ringEvent = "phone:ring"
 // take its own notice back down again.
 const ringNotificationID = "incoming-call"
 
-// ring is the state of the ringer and who is on the other end of it. The label
-// is the page's own rendering of the caller id, read back rather than built
-// again here, so that the notification and the window agree about who is
-// calling instead of each having a guess.
+// ring is the state of the ringer, who is calling and which line they rang. A
+// handset can be several telephones at once, so the line is half of knowing
+// whether a call is worth getting up for. Both are read back off the page
+// rather than built again here, so that the notification and the window cannot
+// disagree about a call they are both describing.
 type ring struct {
 	Ringing bool   `json:"ringing"`
-	Label   string `json:"label"`
+	From    string `json:"from"`
+	To      string `json:"to"`
 }
 
 // App holds the little that this program keeps for itself: the window it is
@@ -49,13 +51,12 @@ type App struct {
 	done     chan struct{}
 	doneOnce sync.Once
 
-	mu        sync.Mutex
-	visible   bool // whether the window is up, as far as we have put it there
-	ringing   bool // the last thing the page said about the ringer
-	ringLabel string
-	quitting  bool // set once, by the tray's Quit, and never cleared
-	trayUp    bool
-	trayStop  func()
+	mu       sync.Mutex
+	visible  bool // whether the window is up, as far as we have put it there
+	lastRing ring // the last thing the page said about the ringer
+	quitting bool // set once, by the tray's Quit, and never cleared
+	trayUp   bool
+	trayStop func()
 }
 
 func NewApp(site *url.URL) *App {
@@ -205,15 +206,15 @@ func (a *App) onRing(data ...interface{}) {
 	}
 
 	a.mu.Lock()
-	changed := r.Ringing != a.ringing || r.Label != a.ringLabel
-	wasRinging := a.ringing
-	a.ringing, a.ringLabel = r.Ringing, r.Label
+	changed := r != a.lastRing
+	wasRinging := a.lastRing.Ringing
+	a.lastRing = r
 	a.mu.Unlock()
 	if !changed {
 		return
 	}
 
-	a.setTrayRinging(r.Ringing, r.Label)
+	a.setTrayRinging(r.Ringing, r.From)
 
 	// A phone ringing where nobody can see it is the thing this all exists to
 	// avoid, so the window comes up with the call. Only on the way into
@@ -252,7 +253,7 @@ func (a *App) onRing(data ...interface{}) {
 
 	if err := wruntime.SendNotification(a.ctx, wruntime.NotificationOptions{
 		ID:    ringNotificationID,
-		Title: "Incoming call",
+		Title: "Incoming phone call",
 		Body:  body,
 	}); err != nil {
 		wruntime.LogWarning(a.ctx, "could not announce the call: "+err.Error())
@@ -273,12 +274,18 @@ func decodeEvent(data []interface{}, into interface{}) bool {
 	return json.Unmarshal(raw, into) == nil
 }
 
-// ringBody is who is calling, in the words the page is using for it.
+// ringBody is who is calling and where they rang, laid out so that the two can
+// be told apart at a glance on a notice that is read in a hurry.
 func ringBody(r ring) string {
-	if r.Label != "" {
-		return r.Label
+	from := r.From
+	if from == "" {
+		from = "unknown"
 	}
-	return "Unknown caller"
+	body := "from: " + from
+	if r.To != "" {
+		body += "\nto: " + r.To
+	}
+	return body
 }
 
 // SiteStatus is the answer the loading page waits for.

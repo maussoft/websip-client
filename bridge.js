@@ -61,35 +61,58 @@
   // this, which is what makes them safe to read. There is nothing to keep in
   // step with a page that has never heard of this client.
   let ringing = false;
-  let ringLabel = '';
+  let ringFrom = '';
+  let ringTo = '';
   let ringTimer = null;
 
+  // whoIsCalling pulls the two halves of a call out of the status line, which
+  // reads 'incoming on <line>: <caller>'. A handset can be more than one
+  // telephone at once, so which line was rung is half of knowing whether to go
+  // and answer it.
+  //
+  // callLabel is the page's own rendering of a caller id out of a name and a
+  // number, and a plain function declaration in a plain script, so it is
+  // reachable from here. It is worth having: the status line ends with exactly
+  // that string, which makes it an anchor to split on rather than a guess about
+  // where a name stops and a number starts.
   function whoIsCalling() {
-    // callLabel is the page's own rendering of a caller id out of a name and a
-    // number, and a plain function declaration in a plain script, so it is
-    // reachable from here. Better than a second rendering that could disagree
-    // with the one on screen.
-    if (typeof window.callLabel === 'function') {
-      try {
-        return String(window.callLabel());
-      } catch (e) {
-        // Then the status line, which says the same thing after a preamble.
-      }
-    }
     const said = document.getElementById('status-text');
     const text = said ? said.textContent : '';
-    const colon = text.indexOf(': ');
-    return colon === -1 ? text : text.slice(colon + 2);
+
+    let from = '';
+    if (typeof window.callLabel === 'function') {
+      try {
+        from = String(window.callLabel());
+      } catch (e) {
+        // Then the line itself has to be split, below.
+      }
+    }
+
+    let head = '';
+    if (from && text.endsWith(': ' + from)) {
+      head = text.slice(0, -(from.length + 2));
+    } else {
+      const colon = text.indexOf(': ');
+      from = colon === -1 ? '' : text.slice(colon + 2);
+      head = colon === -1 ? '' : text.slice(0, colon);
+    }
+
+    // What is left of the line is 'incoming on <line>', and only the line is
+    // wanted. The first ' on ' is the page's, any later one belongs to a line
+    // that has been given a name with ' on ' in it.
+    const on = head.indexOf(' on ');
+    return { from, to: on === -1 ? '' : head.slice(on + 4) };
   }
 
   function readRing() {
     const key = document.getElementById('call');
     const now = !!key && key.classList.contains('ring');
-    const label = now ? whoIsCalling() : '';
-    if (now === ringing && label === ringLabel) return;
+    const who = now ? whoIsCalling() : { from: '', to: '' };
+    if (now === ringing && who.from === ringFrom && who.to === ringTo) return;
 
     ringing = now;
-    ringLabel = label;
+    ringFrom = who.from;
+    ringTo = who.to;
 
     // A telephone call is painted as a ringing key a moment before its caller
     // id arrives, so this waits for the name to catch up rather than announcing
@@ -100,7 +123,7 @@
 
   function sendRing() {
     ringTimer = null;
-    emit('phone:ring', { ringing, label: ringLabel });
+    emit('phone:ring', { ringing, from: ringFrom, to: ringTo });
   }
 
   // Both elements are in the page as it is served, so this arms on the first
@@ -152,7 +175,7 @@
 
   function report() {
     emit('audio:state', { microphones });
-    emit('phone:ring', { ringing, label: ringLabel });
+    emit('phone:ring', { ringing, from: ringFrom, to: ringTo });
   }
 
   async function scan() {

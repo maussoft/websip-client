@@ -88,13 +88,13 @@ func (a *App) trayReady() {
 
 	a.mu.Lock()
 	a.trayUp = true
-	ringing, label := a.ringing, a.ringLabel
+	last := a.lastRing
 	a.mu.Unlock()
 
 	// A call that arrived while the icon was still going up would otherwise
 	// have painted nothing.
-	if ringing {
-		a.setTrayRinging(ringing, label)
+	if last.Ringing {
+		a.setTrayRinging(last.Ringing, last.From)
 	}
 
 	go func() {
@@ -112,7 +112,7 @@ func (a *App) trayReady() {
 
 // setTrayRinging puts the call in the tray itself, so a notice that was missed
 // or that the desktop declined to show is not the only sign a phone is ringing.
-func (a *App) setTrayRinging(ringing bool, label string) {
+func (a *App) setTrayRinging(ringing bool, from string) {
 	a.mu.Lock()
 	up := a.trayUp
 	a.mu.Unlock()
@@ -122,7 +122,7 @@ func (a *App) setTrayRinging(ringing bool, label string) {
 
 	systray.SetIcon(trayIcon(ringing))
 	if ringing {
-		systray.SetTooltip("Incoming call from " + label)
+		systray.SetTooltip("Incoming phone call from " + from)
 		return
 	}
 	systray.SetTooltip(appName)

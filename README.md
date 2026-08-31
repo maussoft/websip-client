@@ -145,19 +145,25 @@ is all a page can do about it.
 
 So the client reads the ring off what the page has already painted. The call
 key wears a `ring` class while a call is coming in and at no other time, and
-the status line says who it is; `bridge.js` watches both and raises a
-`phone:ring` event of its own over the webview's postMessage bridge, which is a
-platform API and so is reachable from any page the webview has loaded. Wails
-drops that message unless the origin is named in `BindingsAllowedOrigins`,
-which `main.go` sets to the one site and nothing else, the same rule the
-microphone is handed out under.
+the status line reads `incoming on <line>: <caller>`; `bridge.js` watches both
+and raises a `phone:ring` event of its own over the webview's postMessage
+bridge, which is a platform API and so is reachable from any page the webview
+has loaded. Wails drops that message unless the origin is named in
+`BindingsAllowedOrigins`, which `main.go` sets to the one site and nothing
+else, the same rule the microphone is handed out under.
+
+The notice carries both halves of that line, as `from:` and `to:`. A handset
+can be several telephones at once, so which line was rung is half of knowing
+whether a call is worth getting up for. The caller id is split off the status
+line using the page's own `callLabel` as the anchor, which is exact where
+guessing where a name ends and a number begins would not be.
 
 Reading rather than asking is the point. Nothing on the server knows this
-client exists, and the caller id in the notice is the page's own rendering of
-it, so the notification and the window cannot disagree about who is calling.
-A call is painted as a ringing key a moment before its caller id lands, so the
-event is held back for that moment rather than announcing nobody and correcting
-itself.
+client exists, and both halves are the page's own rendering, so the
+notification and the window cannot disagree about a call they are both
+describing. A call is painted as a ringing key a moment before its caller id
+lands, so the event is held back for that moment rather than announcing nobody
+and correcting itself.
 
 The script goes in through `WindowExecJS`, and `bridge.go` offers it again
 every second rather than once: the window navigates from the loading page to
