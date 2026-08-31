@@ -220,6 +220,22 @@ and an empty menu bar there means no Cmd+Q, and no Cmd+C or Cmd+V inside the
 WKWebView, on a page with a SIP password field. `menu.go` puts back the three
 standard system roles and nothing else.
 
+## WebTransport
+
+WebKitGTK compiles WebTransport in and leaves it switched off. The feature is
+marked testable rather than stable, so nothing turns it on for you, and a
+feature that is off is a global that is not there for a page to find. So
+`webview_linux.go` turns it on, by walking the feature list and asking for it
+by identifier, next to the two switches the microphone needs. The switch is
+guarded on WebKitGTK 2.42, which is where that API arrives.
+
+Whether the site uses it is the site's business; this only stops the webview
+being the reason it cannot try. What has been shown is that `WebTransport`
+goes from `undefined` to a constructor, on a view whose settings are changed
+before it navigates, which is the arrangement here. No session has been made
+against a real server. WebView2 is Chromium and has had WebTransport since
+Chrome 97, so Windows needs nothing; WKWebView has not been checked.
+
 ## Known limits
 
 These come from the webviews, not from the app, and the page degrades on its
@@ -252,7 +268,7 @@ own where they bite:
     tray.go             the tray icon, its menu, and the ringing icon
     menu.go             the macOS menu bar, and nothing on the other two
     mainthread_*.go     getting onto the main thread, which only macOS needs
-    webview_linux.go    WebKitGTK: media-stream setting and permission handler
+    webview_linux.go    WebKitGTK: the settings it ships off, and permissions
     webview_darwin.go   WKWebView: the media capture delegate method
     webview_windows.go  nothing to do, plus the autoplay flag
     frontend/dist/      the loading page, and only the loading page

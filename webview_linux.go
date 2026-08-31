@@ -58,6 +58,24 @@ static gboolean on_permission_request(WebKitWebView *view, WebKitPermissionReque
     return FALSE;
 }
 
+#if WEBKIT_CHECK_VERSION(2, 42, 0)
+// enable_feature turns on one of WebKitGTK's runtime features by name. They are
+// looked up rather than named in a header, because the list is whatever this
+// build was compiled with: a feature that is not in it is not there to switch
+// on, and asking for it by name costs a walk of a list of a few hundred.
+static void enable_feature(WebKitSettings *settings, const char *identifier) {
+    WebKitFeatureList *features = webkit_settings_get_all_features();
+    for (gsize i = 0; i < webkit_feature_list_get_length(features); i++) {
+        WebKitFeature *feature = webkit_feature_list_get(features, i);
+        if (g_strcmp0(webkit_feature_get_identifier(feature), identifier) == 0) {
+            webkit_settings_set_feature_enabled(settings, feature, TRUE);
+            break;
+        }
+    }
+    webkit_feature_list_unref(features);
+}
+#endif
+
 static void configure_webview(WebKitWebView *view) {
     WebKitSettings *settings = webkit_web_view_get_settings(view);
 
@@ -71,6 +89,17 @@ static void configure_webview(WebKitWebView *view) {
 #endif
     // The page rings before anyone has had a chance to click on it.
     webkit_settings_set_media_playback_requires_user_gesture(settings, FALSE);
+
+#if WEBKIT_CHECK_VERSION(2, 42, 0)
+    // WebTransport is compiled into WebKitGTK and left switched off: the
+    // feature is marked testable rather than stable, so nothing turns it on for
+    // you, and a feature that is off is a global that is not there for the page
+    // to find. The page cannot ask for it, so it is asked for here, next to the
+    // other two switches this app exists to flip. Whether the site uses it is
+    // the site's business; this only stops the webview being the reason it
+    // cannot try.
+    enable_feature(settings, "WebTransport");
+#endif
 
     g_signal_connect(view, "permission-request", G_CALLBACK(on_permission_request), NULL);
 }
