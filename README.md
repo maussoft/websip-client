@@ -137,9 +137,11 @@ clickable and brings the window up too, for the window managers that will not
 let an application take focus for itself.
 
 The page cannot ask for any of that. It announces a call the way a web page
-does, as a push the service worker turns into a notification, and that needs a
-push service behind the browser: a webview has none, so it can never fire. The
-page knows and says so in its own window, which is all a page can do about it.
+does, as a push its service worker turns into a notification, and a webview has
+no `PushManager` for that to go through. It has the service worker and it has
+the `Notification` constructor; the one piece missing is the one that reaches a
+page which is not running. The page knows, and says so in its own window, which
+is all a page can do about it.
 
 So the client reads the ring off what the page has already painted. The call
 key wears a `ring` class while a call is coming in and at no other time, and
@@ -162,6 +164,12 @@ every second rather than once: the window navigates from the loading page to
 the site and can reload after that, and Wails reports neither. It stops at its
 first line when it is already in, which is what makes repeating it cost
 nothing.
+
+It also takes the page's warning about that down. "This phone will stop ringing
+when you close it" is true of a browser tab and not of this window: the close
+button puts it in the tray, the page goes on running behind it with its socket
+up, and the ring still arrives. Leaving the notice up would be worrying
+somebody about something that cannot happen here.
 
 Wails asks `OnBeforeClose` before it will quit as well as before it will close a
 window, and takes a refusal from either as "leave everything alone". Closing to
@@ -220,6 +228,10 @@ own where they bite:
   offers a single unnamed stand-in for however many are plugged in. The app
   reads that as "there is at least one", which is all it needs, and leaves the
   choice of which one to the system.
+- There is no `PushManager` in a webview, so the page's own way of hearing
+  about a call it is not open for does not exist. It does not have to: the
+  window closes to the tray rather than going away, so the page is always
+  open, and `bridge.js` reads the ring off it.
 - The Screen Wake Lock API is not implemented in WKWebView or WebKitGTK. On a
   desktop this mostly does not matter; a machine may still sleep mid-call if
   its own power settings say so.

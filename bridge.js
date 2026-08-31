@@ -119,6 +119,27 @@
     readRing();
   }
 
+  // ------------------------------------------------------- the push warning --
+
+  // The page warns that closing it stops the phone ringing, and for a browser
+  // tab that is true. What it is missing is PushManager: the webview has the
+  // service worker and it has the Notification constructor, so the one piece
+  // absent is the one that reaches a page which is not running.
+  //
+  // Which is the piece this client does not need. Its close button puts the
+  // window in the tray and leaves the page running behind it with its socket
+  // up, and the ring leaves as a notification the client sends itself. So the
+  // warning comes down rather than being left to worry somebody about
+  // something that cannot happen here.
+  //
+  // A stylesheet rather than the hidden attribute, because the page sets that
+  // one on every render and this is not an argument worth having.
+  function hidePushWarning() {
+    const style = document.createElement('style');
+    style.textContent = '#push-warn { display: none !important; }';
+    document.head.appendChild(style);
+  }
+
   // --------------------------------------------------------- the microphone --
 
   const media = navigator.mediaDevices;
@@ -172,6 +193,7 @@
 
   window.__wacBridge = { report, rescan: () => { scan(); } };
 
+  hidePushWarning();
   watchRing(40);
   scan();
 })();
