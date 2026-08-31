@@ -16,25 +16,24 @@ import (
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// ringEvent is the one thing the page ever says to this program, and it is not
-// a binding: bindings are injected on the app's own origin and the page is
-// served from somewhere else entirely. It arrives over the webview's own
-// postMessage bridge instead; see desktopSend in the server's app.js.
+// ringEvent is a call coming in. The page does not send it: the page announces
+// a call by web push, which needs a push service behind the browser and so can
+// never fire in a webview, and it says as much in its own window. So the client
+// reads the ring off what the page has painted and raises the event itself,
+// from the script it put there; see the ring in bridge.js.
 const ringEvent = "phone:ring"
 
 // ringNotificationID names the notice so that a call which stops ringing can
 // take its own notice back down again.
 const ringNotificationID = "incoming-call"
 
-// ring is what the page reports when the ringer starts or stops. The name and
-// number are the SIP caller id where a telephone network supplied one; label is
-// the page's own rendering of the two, carried along so that the notification
-// and the page agree about who is calling rather than each having a guess.
+// ring is the state of the ringer and who is on the other end of it. The label
+// is the page's own rendering of the caller id, read back rather than built
+// again here, so that the notification and the window agree about who is
+// calling instead of each having a guess.
 type ring struct {
 	Ringing bool   `json:"ringing"`
 	Label   string `json:"label"`
-	Name    string `json:"name"`
-	Number  string `json:"number"`
 }
 
 // App holds the little that this program keeps for itself: the window it is
@@ -45,6 +44,10 @@ type App struct {
 	site   *url.URL
 	client *http.Client
 	audio  *audio
+
+	// Closed once, by shutdown, to stop the goroutines that outlive a call.
+	done     chan struct{}
+	doneOnce sync.Once
 
 	mu        sync.Mutex
 	visible   bool // whether the window is up, as far as we have put it there
@@ -64,6 +67,7 @@ func NewApp(site *url.URL) *App {
 		// A phone that cannot be reached should say so quickly rather than
 		// leave the user staring at a spinner.
 		client: &http.Client{Timeout: 8 * time.Second},
+		done:   make(chan struct{}),
 	}
 	app.audio = newAudio()
 	return app
@@ -88,14 +92,15 @@ func (a *App) startup(ctx context.Context) {
 	})
 
 	a.startTray()
-	// The microphone is the page's to see, and this is the half of that which
-	// lives out here: what to say when there is not one.
-	a.audio.start(ctx)
+	// Everything the page has to say arrives through the script the client puts
+	// there, and it has to be put there again after every navigation.
+	a.audio.listen(ctx)
+	startBridge(ctx, a.done)
 	a.catchInterrupt()
 }
 
 func (a *App) shutdown(ctx context.Context) {
-	a.audio.shutdown()
+	a.doneOnce.Do(func() { close(a.done) })
 	a.stopTray()
 	// Mostly for the Linux side, which is holding a DBus connection open.
 	wruntime.CleanupNotifications(ctx)
@@ -268,18 +273,9 @@ func decodeEvent(data []interface{}, into interface{}) bool {
 	return json.Unmarshal(raw, into) == nil
 }
 
-// ringBody is who is calling, in the words the page would use. The name and
-// number are preferred over the label only in that they are recombined here,
-// so that a caller id which is all number does not read as a sentence.
+// ringBody is who is calling, in the words the page is using for it.
 func ringBody(r ring) string {
-	switch {
-	case r.Name != "" && r.Number != "":
-		return r.Name + " (" + r.Number + ")"
-	case r.Name != "":
-		return r.Name
-	case r.Number != "":
-		return r.Number
-	case r.Label != "":
+	if r.Label != "" {
 		return r.Label
 	}
 	return "Unknown caller"

@@ -2,19 +2,14 @@ package main
 
 import (
 	"context"
-	_ "embed"
 	"sync"
-	"time"
 
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// The client's half of what it knows about audio. The other half is
-// audiobridge.js, which runs inside the page and is the only thing that can see
-// a microphone at all: nothing out here is allowed near the webview's devices.
-//
-//go:embed audiobridge.js
-var audioBridge string
+// The client's half of what it knows about the microphone. The other half is in
+// bridge.js, which runs inside the page and is the only thing that can see a
+// device at all: nothing out here is allowed near the webview's.
 
 const (
 	// What the bridge says: how many microphones it can see, and separately the
@@ -25,12 +20,6 @@ const (
 	// One notice, replaced rather than stacked up, for whatever is wrong with
 	// the audio at the moment.
 	audioNotificationID = "audio-trouble"
-
-	// How often the bridge is offered to the page. The window navigates from the
-	// loading page to the site and can reload afterwards, and Wails reports
-	// neither, so the offer is repeated instead. The script itself stops at its
-	// first line once it is in, which is what makes that cheap.
-	bridgeInterval = time.Second
 
 	// The one thing worth saying twice, so that it reads the same wherever it
 	// turns up.
@@ -59,38 +48,14 @@ type audio struct {
 	mu    sync.Mutex
 	state audioState
 	heard bool // whether the bridge has ever reported
-
-	stop     chan struct{}
-	stopOnce sync.Once
 }
 
-func newAudio() *audio {
-	return &audio{stop: make(chan struct{})}
-}
+func newAudio() *audio { return &audio{} }
 
-// start listens for the bridge and starts offering it the script.
-func (a *audio) start(ctx context.Context) {
+func (a *audio) listen(ctx context.Context) {
 	a.ctx = ctx
-
 	wruntime.EventsOn(ctx, audioStateEvent, a.onState)
 	wruntime.EventsOn(ctx, audioTroubleEvent, a.onTrouble)
-
-	go func() {
-		tick := time.NewTicker(bridgeInterval)
-		defer tick.Stop()
-		for {
-			select {
-			case <-a.stop:
-				return
-			case <-tick.C:
-				wruntime.WindowExecJS(a.ctx, audioBridge)
-			}
-		}
-	}()
-}
-
-func (a *audio) shutdown() {
-	a.stopOnce.Do(func() { close(a.stop) })
 }
 
 func (a *audio) onState(data ...interface{}) {
@@ -105,9 +70,9 @@ func (a *audio) onState(data ...interface{}) {
 }
 
 // onTrouble is the microphone failing, which on a phone means failing inside the
-// press of the answer button. All the page can say there is that audio would not
-// start; this is where it is said why, and somewhere that a window put away in
-// the tray does not hide.
+// press of the answer button. All the page can say there is a line in its own
+// console pane; this is where it is said why, and somewhere that a window put
+// away in the tray does not hide.
 func (a *audio) onTrouble(data ...interface{}) {
 	var t audioTrouble
 	if !decodeEvent(data, &t) {

@@ -136,19 +136,32 @@ caller id, and the tray icon and its tooltip turn amber. The notification is
 clickable and brings the window up too, for the window managers that will not
 let an application take focus for itself.
 
-The page has to say so for any of that to happen, and it is served from another
-origin, so it cannot use the bindings: those are injected on the app's own
-origin only. It emits a `phone:ring` event over the webview's own postMessage
-bridge instead, which is a platform API and so is reachable from any page the
-webview has loaded. Wails drops that message unless the origin is named in
-`BindingsAllowedOrigins`, which `main.go` sets to the one site and nothing else,
-the same rule the microphone is handed out under. The other half lives in the
-server's `web/app.js`, in `sendDesktopRing`.
+The page cannot ask for any of that. It announces a call the way a web page
+does, as a push the service worker turns into a notification, and that needs a
+push service behind the browser: a webview has none, so it can never fire. The
+page knows and says so in its own window, which is all a page can do about it.
 
-The caller id travels with the event, because the app cannot read it out of the
-page. A telephone call arrives as an active peer one frame before its caller id
-does, the server sending `state` and then `info`, so the page holds the event
-back for a moment and lets the name catch up rather than announcing nobody.
+So the client reads the ring off what the page has already painted. The call
+key wears a `ring` class while a call is coming in and at no other time, and
+the status line says who it is; `bridge.js` watches both and raises a
+`phone:ring` event of its own over the webview's postMessage bridge, which is a
+platform API and so is reachable from any page the webview has loaded. Wails
+drops that message unless the origin is named in `BindingsAllowedOrigins`,
+which `main.go` sets to the one site and nothing else, the same rule the
+microphone is handed out under.
+
+Reading rather than asking is the point. Nothing on the server knows this
+client exists, and the caller id in the notice is the page's own rendering of
+it, so the notification and the window cannot disagree about who is calling.
+A call is painted as a ringing key a moment before its caller id lands, so the
+event is held back for that moment rather than announcing nobody and correcting
+itself.
+
+The script goes in through `WindowExecJS`, and `bridge.go` offers it again
+every second rather than once: the window navigates from the loading page to
+the site and can reload after that, and Wails reports neither. It stops at its
+first line when it is already in, which is what makes repeating it cost
+nothing.
 
 Wails asks `OnBeforeClose` before it will quit as well as before it will close a
 window, and takes a refusal from either as "leave everything alone". Closing to
@@ -158,16 +171,13 @@ for that, and catches the interrupt itself so that Ctrl-C means what it says.
 
 ## When there is no microphone
 
-Left to itself the page fails the way a page has to. `getUserMedia` rejects
-inside the click that answered the call, the console pane gets a line saying
-audio would not start, and the phone lands in an error state whose only exit is
-a reload: the call button is disabled there, so a call that is still ringing
-can no longer be answered. In a browser tab that is survivable. In a window
-that spends its life in the tray it is not.
+`getUserMedia` rejects inside the click that answered the call, and all the
+page can say about it is a line in its own console pane. That is fine in a
+browser tab and no use at all in a window that spends its life in the tray,
+where nobody is looking at the pane.
 
-`audiobridge.js` is the app's answer, and the client puts it into the page
-rather than the server serving it. It wraps `getUserMedia`, counts what
-`enumerateDevices` will admit to, and does three things with that:
+So `bridge.js` wraps `getUserMedia` too, and counts what `enumerateDevices`
+will admit to. Two things come of that:
 
 - A capture that fails becomes a notification in plain words. `NotFoundError`
   is nothing to record with, `NotReadableError` is another program holding the
@@ -176,14 +186,11 @@ rather than the server serving it. It wraps `getUserMedia`, counts what
 - An incoming call announced while the device list is empty says so in the
   notice itself, so the caller id is not the only thing you know before
   deciding whether to go and answer.
-- The phone is put back on the line afterwards, through the page's own
-  `setState`, so the button can be pressed again once the microphone is there.
 
-The script goes in through `WindowExecJS` and is offered again every second,
-because the window navigates from the loading page to the site and can reload
-after that, and Wails reports neither. It stops at its first line once it is
-in, so repeating the offer costs a guard. What it has to say comes back over
-the same postMessage bridge the ring uses, and under the same origin rule.
+Putting the phone back afterwards is the page's own doing and needs no help:
+`bringUpAudio` catches, stops what it started and renders again, so the call
+key comes back and a call that is still ringing can be answered on the next
+try.
 
 There is no device picker, and adding one would be offering a choice the
 webviews do not have; see below.
@@ -222,7 +229,8 @@ own where they bite:
     main.go             window, options, and the site's address
     app.go              the reachability probe, the ring, and the notification
     audio.go            what to say when the microphone will not start
-    audiobridge.js      the page's half of that, injected into the site
+    bridge.go           keeping the page supplied with the script below
+    bridge.js           the page's half of the client, injected into the site
     tray.go             the tray icon, its menu, and the ringing icon
     menu.go             the macOS menu bar, and nothing on the other two
     mainthread_*.go     getting onto the main thread, which only macOS needs
