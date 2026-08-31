@@ -1,4 +1,4 @@
-module github.com/mevdschee/websocket-audio-client
+module github.com/mevdschee/websip-client
 
 go 1.25.0
 

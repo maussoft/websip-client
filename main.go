@@ -1,4 +1,4 @@
-// Command websocket-audio-client is a desktop wrapper around a web phone.
+// Command websip-client is a desktop wrapper around a web phone.
 //
 // The window shows nothing of its own: it loads https://ws.belfabriek.app/
 // straight into the platform's webview, so the page runs on its real origin
@@ -25,7 +25,7 @@ import (
 const siteURL = "https://ws.belfabriek.app/"
 
 // appName is what the window, the tray and the desktop entry all call this.
-const appName = "websocket-audio-client"
+const appName = "websip-client"
 
 //go:embed all:frontend/dist
 var assets embed.FS
@@ -77,7 +77,7 @@ func main() {
 		// A second copy of a phone would register a second time and fight the
 		// first over incoming calls, so raise the window that already exists.
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId:               "io.github.mevdschee.websocket-audio-client",
+			UniqueId:               "io.github.mevdschee.websip-client",
 			OnSecondInstanceLaunch: app.secondInstanceLaunch,
 		},
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
-  "name": "websocket-audio-client",
-  "outputfilename": "websocket-audio-client",
+  "name": "websip-client",
+  "outputfilename": "websip-client",
   "frontend:install": "",
   "frontend:build": "",
   "wailsjsdir": "./frontend",
@@ -10,7 +10,7 @@
   },
   "info": {
     "companyName": "Maurits van der Schee",
-    "productName": "websocket-audio-client",
+    "productName": "websip-client",
     "productVersion": "1.0.0",
     "copyright": "Copyright © 2026 Maurits van der Schee",
     "comments": "Two party opus calls over a websocket"

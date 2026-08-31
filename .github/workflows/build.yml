@@ -78,14 +78,14 @@ jobs:
         run: |
           cd build/bin
           case "${{ runner.os }}" in
-            Linux)   tar czf websocket-audio-client-${{ matrix.name }}.tar.gz websocket-audio-client ;;
-            macOS)   ditto -c -k --keepParent websocket-audio-client.app websocket-audio-client-macos-universal.zip ;;
-            Windows) 7z a websocket-audio-client-windows-amd64.zip websocket-audio-client.exe ;;
+            Linux)   tar czf websip-client-${{ matrix.name }}.tar.gz websip-client ;;
+            macOS)   ditto -c -k --keepParent websip-client.app websip-client-macos-universal.zip ;;
+            Windows) 7z a websip-client-windows-amd64.zip websip-client.exe ;;
           esac
 
       - uses: actions/upload-artifact@v4
         with:
-          name: websocket-audio-client-${{ matrix.name }}
+          name: websip-client-${{ matrix.name }}
           path: |
             build/bin/*.tar.gz
             build/bin/*.zip

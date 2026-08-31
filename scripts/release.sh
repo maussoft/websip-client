@@ -158,7 +158,7 @@ run rm -rf build/windows/installer/tmp
 # Package
 # ---------------------------------------------------------------------------
 
-name=websocket-audio-client
+name=websip-client
 linuxArchive="$name-$newVersion-linux-amd64-webkit$webkit.tar.gz"
 windowsArchive="$name-$newVersion-windows-amd64.zip"
 windowsInstaller="$name-$newVersion-windows-amd64-installer.exe"

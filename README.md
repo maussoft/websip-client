@@ -1,4 +1,4 @@
-# websocket-audio-client
+# websip-client
 
 A desktop application for Windows, Linux and macOS that wraps
 <https://ws.belfabriek.app/>, built with [Wails](https://wails.io) v2.
@@ -47,14 +47,14 @@ machines that do not already have it.
 
     wails build -platform darwin/universal
 
-The result is `build/bin/websocket-audio-client.app`. An unsigned build runs locally but
+The result is `build/bin/websip-client.app`. An unsigned build runs locally but
 Gatekeeper will stop it on anyone else's machine. To distribute it, sign with
 the hardened runtime and the entitlements in `build/darwin/entitlements.plist`,
 then notarise:
 
     codesign --deep --force --options runtime \
       --entitlements build/darwin/entitlements.plist \
-      --sign "Developer ID Application: ..." build/bin/websocket-audio-client.app
+      --sign "Developer ID Application: ..." build/bin/websip-client.app
 
 `com.apple.security.device.audio-input` is not optional there. Under the
 hardened runtime the microphone stays silent without it, with no error the
@@ -73,9 +73,9 @@ the github release.
 
 What it attaches, and what it cannot:
 
-    websocket-audio-client-<v>-linux-amd64-webkit4.1.tar.gz
-    websocket-audio-client-<v>-windows-amd64.zip
-    websocket-audio-client-<v>-windows-amd64-installer.exe
+    websip-client-<v>-linux-amd64-webkit4.1.tar.gz
+    websip-client-<v>-windows-amd64.zip
+    websip-client-<v>-windows-amd64-installer.exe
     SHA256SUMS
 
 Windows cross-compiles from Linux, binary and installer both, because Wails'

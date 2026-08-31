@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=websocket-audio-client
+Name=websip-client
 Comment=Two party opus calls over a websocket
-Exec=websocket-audio-client
-Icon=websocket-audio-client
+Exec=websip-client
+Icon=websip-client
 Terminal=false
 Categories=Network;Telephony;
-StartupWMClass=websocket-audio-client
+StartupWMClass=websip-client
