@@ -50,10 +50,12 @@ func main() {
 		// again, and quitting is done from the tray menu.
 		OnBeforeClose: app.closeToTray,
 
-		// The page draws a 390px phone up to 616px tall inside 16px of
-		// padding, so this is that card with a little air around it.
+		// At this width the page lays itself out the way it does on a
+		// handheld, edge to edge rather than as a card, and the dialer it
+		// draws that way wants 584px before the keys start being cut off.
+		// This is that, with a little room left under them.
 		Width:     440,
-		Height:    676,
+		Height:    620,
 		MinWidth:  360,
 		MinHeight: 480,
 
