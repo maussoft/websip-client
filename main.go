@@ -50,10 +50,10 @@ func main() {
 		// again, and quitting is done from the tray menu.
 		OnBeforeClose: app.closeToTray,
 
-		// The page draws a 390px phone up to 760px tall inside 16px of
+		// The page draws a 390px phone up to 616px tall inside 16px of
 		// padding, so this is that card with a little air around it.
 		Width:     440,
-		Height:    820,
+		Height:    676,
 		MinWidth:  360,
 		MinHeight: 480,
 
