@@ -46,18 +46,16 @@ func trayIcon(ringing bool) []byte {
 
 // startTray puts the icon up.
 //
-// systray.Run would take the main loop for itself and Wails already owns that,
-// so this is the external-loop form, where the returned start only registers
-// the icon and comes straight back. On macOS that registration is AppKit and
-// has to happen on the main thread, which OnStartup is not: see onMainThread.
+// Wails owns the main loop, so the tray has to go up beside a loop this
+// program does not run, and what that costs differs enough by platform to be
+// worth a file each: see runTray in tray_windows.go, tray_linux.go and
+// tray_darwin.go.
 func (a *App) startTray() {
-	start, stop := systray.RunWithExternalLoop(a.trayReady, func() {})
+	stop := runTray(a.trayReady)
 
 	a.mu.Lock()
 	a.trayStop = stop
 	a.mu.Unlock()
-
-	onMainThread(start)
 }
 
 func (a *App) stopTray() {
@@ -78,8 +76,11 @@ func (a *App) trayReady() {
 	systray.SetIcon(trayIcon(false))
 	systray.SetTooltip(appName)
 
-	// A left click is the shortest way back to a window that is put away. The
-	// desktops that have no notion of one lose nothing by this being here.
+	// A left click is the shortest way back to a window that is put away, and
+	// the menu belongs on the right button, which is where Windows puts it and
+	// where the two desktops that draw one of their own put it too. Taking the
+	// left button here is what stops Windows from opening the menu with it as
+	// well; the platforms with no notion of a left click lose nothing.
 	systray.SetOnTapped(a.toggleWindow)
 
 	show := systray.AddMenuItem("Show", "Bring the phone back up")

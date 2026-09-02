@@ -120,9 +120,10 @@ refused.
 
 The app lives in the system tray. It opens showing the window, because a phone
 put away before it has ever been used is a phone nobody knows is running. From
-then on the close button only puts it away again, quitting is done from the tray
-menu, and clicking the icon toggles the window. A phone that has been closed
-still has to be able to ring, which is the whole reason for the arrangement.
+then on the close button only puts it away again, a left click on the icon
+toggles the window, and the right button opens the menu, which is where quitting
+lives. A phone that has been closed still has to be able to ring, which is the
+whole reason for the arrangement.
 
 Wails v2 has no tray of its own, so that part is `fyne.io/systray`. It is pure
 Go on Windows and Linux, a Win32 notification icon and a DBus
@@ -130,6 +131,15 @@ StatusNotifierItem respectively, so it costs the Windows cross-build nothing.
 Only macOS needs cgo there, and a Mac build is native anyway. On Linux the icon
 needs a StatusNotifierItem host: KDE and XFCE have one, and GNOME needs the
 AppIndicator extension.
+
+Wails is already running the main loop, and none of the three trays go up
+beside one the same way, so there is a `tray_*.go` each. Linux is a DBus object
+and cares about none of this. macOS builds its status item in AppKit, which
+only the main thread may touch. Windows is a hidden window with an icon
+pointed at it, and Win32 hands a window's messages to the thread that made it,
+so the window and the loop reading for it have to be one pinned thread: split
+across two, as the external-loop form leaves them, the icon appears and updates
+but no click on it is ever read.
 
 When a call arrives the window is raised, a notification goes up carrying the
 caller id, and the tray icon and its tooltip turn amber. The notification is
@@ -266,8 +276,8 @@ own where they bite:
     bridge.go           keeping the page supplied with the script below
     bridge.js           the page's half of the client, injected into the site
     tray.go             the tray icon, its menu, and the ringing icon
+    tray_*.go           putting that icon up beside a loop Wails is running
     menu.go             the macOS menu bar, and nothing on the other two
-    mainthread_*.go     getting onto the main thread, which only macOS needs
     webview_linux.go    WebKitGTK: the settings it ships off, and permissions
     webview_darwin.go   WKWebView: the media capture delegate method
     webview_windows.go  nothing to do, plus the autoplay flag
