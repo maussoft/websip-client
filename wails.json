@@ -9,10 +9,10 @@
     "name": "Maurits van der Schee"
   },
   "info": {
-    "companyName": "Maurits van der Schee",
+    "companyName": "Maussoft B.V.",
     "productName": "websip-client",
     "productVersion": "1.0.8",
-    "copyright": "Copyright © 2026 Maurits van der Schee",
+    "copyright": "Copyright © 2026 Maussoft B.V.",
     "comments": "Calls, messages and files over a websocket"
   }
 }

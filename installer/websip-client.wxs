@@ -7,7 +7,7 @@
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*" Name="websip-client" Language="1033" Version="$(var.Version)"
-           Manufacturer="Maurits van der Schee" UpgradeCode="6D2B86D4-FC88-4DE5-A094-42CC82681B2A">
+           Manufacturer="Maussoft B.V." UpgradeCode="6D2B86D4-FC88-4DE5-A094-42CC82681B2A">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
              Description="websip-client $(var.Version)" Comments="Calls, messages and files over a websocket"/>
     <Media Id="1" Cabinet="websip.cab" EmbedCab="yes"/>
