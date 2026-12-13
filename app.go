@@ -16,22 +16,26 @@ import (
 	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// ringEvent is a call coming in. The page does not send it: the page announces
-// a call by web push, which needs a push service behind the browser and so can
-// never fire in a webview, and it says as much in its own window. So the client
-// reads the ring off what the page has painted and raises the event itself,
-// from the script it put there; see the ring in bridge.js.
-const ringEvent = "phone:ring"
+// ringEvent is a call coming in, and noticeEvent a message or a missed call that
+// nobody was looking at. A page announces those by web push, which needs a push
+// service behind the browser and so can never fire in a webview. The script the
+// client puts in the page sends these instead; see bridge.js.
+const (
+	ringEvent   = "phone:ring"
+	noticeEvent = "phone:notice"
+)
+
+// noticeNotificationID makes the latest of those take the place of the one
+// before it.
+const noticeNotificationID = "notice"
 
 // ringNotificationID names the notice so that a call which stops ringing can
 // take its own notice back down again.
 const ringNotificationID = "incoming-call"
 
-// ring is the state of the ringer, who is calling and which line they rang. A
-// handset can be several telephones at once, so the line is half of knowing
-// whether a call is worth getting up for. Both are read back off the page
-// rather than built again here, so that the notification and the window cannot
-// disagree about a call they are both describing.
+// ring is the state of the ringer, who is calling and, for a call from the
+// telephone network, that it came in on the outside line. Both are in the words
+// of the page, so that the notification and the window cannot disagree.
 type ring struct {
 	Ringing bool   `json:"ringing"`
 	From    string `json:"from"`
@@ -81,13 +85,13 @@ func (a *App) startup(ctx context.Context) {
 	grantMicrophoneAccess(a.site.Hostname())
 
 	wruntime.EventsOn(ctx, ringEvent, a.onRing)
+	wruntime.EventsOn(ctx, noticeEvent, a.onNotice)
 
 	if err := wruntime.InitializeNotifications(ctx); err != nil {
 		wruntime.LogWarning(ctx, "notifications are unavailable: "+err.Error())
 	}
-	// There is only one notice this app ever shows and only one thing to do
-	// about it, so whichever part of it was clicked, the answer is the same:
-	// the caller wants the phone, so put the phone in front of them.
+	// Whatever it was about and whichever part of it was clicked, the answer is
+	// the same: put the window in front of them.
 	wruntime.OnNotificationResponse(ctx, func(wruntime.NotificationResult) {
 		a.showWindow()
 	})
@@ -257,6 +261,26 @@ func (a *App) onRing(data ...interface{}) {
 		Body:  body,
 	}); err != nil {
 		wruntime.LogWarning(a.ctx, "could not announce the call: "+err.Error())
+	}
+}
+
+// notice is something to tell that is not a call: who, and not what they said,
+// because the system may keep its notifications.
+type notice struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+}
+
+func (a *App) onNotice(data ...interface{}) {
+	var n notice
+	if !decodeEvent(data, &n) || n.Title == "" {
+		return
+	}
+	wruntime.RemoveNotification(a.ctx, noticeNotificationID)
+	if err := wruntime.SendNotification(a.ctx, wruntime.NotificationOptions{
+		ID: noticeNotificationID, Title: n.Title, Body: n.Body,
+	}); err != nil {
+		wruntime.LogWarning(a.ctx, "could not announce a message: "+err.Error())
 	}
 }
 

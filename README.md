@@ -146,34 +146,22 @@ caller id, and the tray icon and its tooltip turn amber. The notification is
 clickable and brings the window up too, for the window managers that will not
 let an application take focus for itself.
 
-The page cannot ask for any of that. It announces a call the way a web page
-does, as a push its service worker turns into a notification, and a webview has
-no `PushManager` for that to go through. It has the service worker and it has
-the `Notification` constructor; the one piece missing is the one that reaches a
-page which is not running. The page knows, and says so in its own window, which
-is all a page can do about it.
+The page cannot ask for any of that. In a browser it announces a call by web
+push, and a webview has no `PushManager` for that to go through. So
+`bridge.js`, which the client puts into the page, passes on two things over the
+webview's postMessage bridge:
 
-So the client reads the ring off what the page has already painted. The call
-key wears a `ring` class while a call is coming in and at no other time, and
-the status line reads `incoming on <line>: <caller>`; `bridge.js` watches both
-and raises a `phone:ring` event of its own over the webview's postMessage
-bridge, which is a platform API and so is reachable from any page the webview
-has loaded. Wails drops that message unless the origin is named in
-`BindingsAllowedOrigins`, which `main.go` sets to the one site and nothing
-else, the same rule the microphone is handed out under.
+- While a call is coming in, the page has who it is in `data-ringing` on its
+  body, and `data-ringing-on` if it came in on the outside line. That becomes
+  `phone:ring`.
+- When a message or a missed call comes in that nobody is looking at, the page
+  sends itself a `websip-notice` event. That becomes `phone:notice`, and a
+  notification that says who it was and not what they wrote. Cancelling the
+  event tells the page not to show a notification of its own.
 
-The notice carries both halves of that line, as `from:` and `to:`. A handset
-can be several telephones at once, so which line was rung is half of knowing
-whether a call is worth getting up for. The caller id is split off the status
-line using the page's own `callLabel` as the anchor, which is exact where
-guessing where a name ends and a number begins would not be.
-
-Reading rather than asking is the point. Nothing on the server knows this
-client exists, and both halves are the page's own rendering, so the
-notification and the window cannot disagree about a call they are both
-describing. A call is painted as a ringing key a moment before its caller id
-lands, so the event is held back for that moment rather than announcing nobody
-and correcting itself.
+Wails drops those messages unless the origin is named in
+`BindingsAllowedOrigins`, which `main.go` sets to the one site and nothing else,
+the same rule the microphone is handed out under.
 
 The script goes in through `WindowExecJS`, and `bridge.go` offers it again
 every second rather than once: the window navigates from the loading page to
@@ -181,11 +169,10 @@ the site and can reload after that, and Wails reports neither. It stops at its
 first line when it is already in, which is what makes repeating it cost
 nothing.
 
-It also takes the page's warning about that down. "This phone will stop ringing
-when you close it" is true of a browser tab and not of this window: the close
-button puts it in the tray, the page goes on running behind it with its socket
-up, and the ring still arrives. Leaving the notice up would be worrying
-somebody about something that cannot happen here.
+It also takes down the page's warning that calls only ring while it is open, and
+its setting for push notifications. Both are right for a browser tab, but here
+the close button puts the window in the tray and the page goes on running behind
+it.
 
 Wails asks `OnBeforeClose` before it will quit as well as before it will close a
 window, and takes a refusal from either as "leave everything alone". Closing to
@@ -195,10 +182,9 @@ for that, and catches the interrupt itself so that Ctrl-C means what it says.
 
 ## When there is no microphone
 
-`getUserMedia` rejects inside the click that answered the call, and all the
-page can say about it is a line in its own console pane. That is fine in a
-browser tab and no use at all in a window that spends its life in the tray,
-where nobody is looking at the pane.
+`getUserMedia` rejects inside the click that answered the call, and the page
+says so in its own window for a few seconds. That is easily missed in a window
+that spends its life in the tray.
 
 So `bridge.js` wraps `getUserMedia` too, and counts what `enumerateDevices`
 will admit to. Two things come of that:
@@ -212,9 +198,8 @@ will admit to. Two things come of that:
   deciding whether to go and answer.
 
 Putting the phone back afterwards is the page's own doing and needs no help:
-`bringUpAudio` catches, stops what it started and renders again, so the call
-key comes back and a call that is still ringing can be answered on the next
-try.
+it stops what it had started and says what is wrong, and a call that is still
+ringing can be answered on the next try.
 
 There is no device picker, and adding one would be offering a choice the
 webviews do not have; see below.
@@ -263,7 +248,7 @@ own where they bite:
 - There is no `PushManager` in a webview, so the page's own way of hearing
   about a call it is not open for does not exist. It does not have to: the
   window closes to the tray rather than going away, so the page is always
-  open, and `bridge.js` reads the ring off it.
+  open, and `bridge.js` passes on what comes in.
 - The Screen Wake Lock API is not implemented in WKWebView or WebKitGTK. On a
   desktop this mostly does not matter; a machine may still sleep mid-call if
   its own power settings say so.

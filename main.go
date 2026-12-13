@@ -1,7 +1,7 @@
-// Command websip-client is a desktop wrapper around a web phone.
+// Command websip-client is a desktop wrapper around the websip messenger.
 //
-// The window shows nothing of its own: it loads https://ws.belfabriek.app/
-// straight into the platform's webview, so the page runs on its real origin
+// The window shows nothing of its own: it loads
+// https://ws.belfabriek.app/ straight into the platform's webview, so the page runs on its real origin
 // over its real TLS connection, which is what getUserMedia and the wss://
 // call leg both need. Everything in this program exists to make a system
 // webview behave like a browser would for that one site, and to get out of
@@ -20,7 +20,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/options/windows"
 )
 
-// siteURL is the phone this app is a window onto. It is also the only origin
+// siteURL is the messenger this app is a window onto. Its origin is the only one
 // the microphone is ever handed to; see webview_linux.go and webview_darwin.go.
 const siteURL = "https://ws.belfabriek.app/"
 
@@ -50,18 +50,17 @@ func main() {
 		// again, and quitting is done from the tray menu.
 		OnBeforeClose: app.closeToTray,
 
-		// At this width the page lays itself out the way it does on a
-		// handheld, edge to edge rather than as a card, and the dialer it
-		// draws that way wants 584px before the keys start being cut off.
-		// This is that, with a little room left under them.
-		Width:     440,
-		Height:    620,
+		// The size the page was drawn at for a desktop: contacts, the chat, and
+		// its files and calls beside it. Made narrower it turns into what it is
+		// on a phone, so it can be a small window too.
+		Width:     1280,
+		Height:    800,
 		MinWidth:  360,
 		MinHeight: 480,
 
-		// The same near-black the page paints, so a slow first frame or a
-		// resize does not flash white.
-		BackgroundColour: &options.RGBA{R: 10, G: 12, B: 15, A: 255},
+		// The same grey the page paints, so a slow first frame or a resize does
+		// not flash.
+		BackgroundColour: &options.RGBA{R: 243, G: 244, B: 246, A: 255},
 
 		// The phone is served from an origin of its own, and Wails drops IPC
 		// from any origin but the asset server's. The ring arrives that way, so
@@ -90,7 +89,7 @@ func main() {
 		Mac: &mac.Options{
 			About: &mac.AboutInfo{
 				Title:   appName,
-				Message: "Two party opus calls over a websocket.",
+				Message: "Calls, messages and files over a websocket.",
 				Icon:    icon,
 			},
 		},

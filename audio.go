@@ -70,8 +70,7 @@ func (a *audio) onState(data ...interface{}) {
 }
 
 // onTrouble is the microphone failing, which on a phone means failing inside the
-// press of the answer button. All the page can say there is a line in its own
-// console pane; this is where it is said why, and somewhere that a window put
+// press of the answer button. The page says so in its window; this is where it is said why, and somewhere that a window put
 // away in the tray does not hide.
 func (a *audio) onTrouble(data ...interface{}) {
 	var t audioTrouble

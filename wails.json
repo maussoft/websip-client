@@ -13,6 +13,6 @@
     "productName": "websip-client",
     "productVersion": "1.0.2",
     "copyright": "Copyright © 2026 Maurits van der Schee",
-    "comments": "Two party opus calls over a websocket"
+    "comments": "Calls, messages and files over a websocket"
   }
 }
