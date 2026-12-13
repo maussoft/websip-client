@@ -84,7 +84,7 @@ func (a *App) trayReady() {
 	systray.SetOnTapped(a.toggleWindow)
 
 	show := systray.AddMenuItem("Show", "Bring the phone back up")
-	reload := systray.AddMenuItem("Reload", "Load the page again")
+	restart := systray.AddMenuItem("Restart", "Start again with the newest page")
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quit", "Close the phone")
 
@@ -104,7 +104,7 @@ func (a *App) trayReady() {
 			select {
 			case <-show.ClickedCh:
 				a.showWindow()
-			case <-reload.ClickedCh:
+			case <-restart.ClickedCh:
 				a.reload()
 			case <-quit.ClickedCh:
 				a.quit()

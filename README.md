@@ -129,8 +129,9 @@ The window comes back where it was put away. Windows and macOS see to that
 themselves, an X11 window manager does not, so `webview_linux.go` remembers it.
 Wayland does not let a program place its window.
 
-The menu has a Reload too, because a window that is only ever put away keeps the
-page it opened with, for days if need be. It ends a call that is going on.
+The menu has a Restart too, because a window that is only ever put away keeps the
+page it opened with, for days if need be. It loads that page again and ends a
+call that is going on.
 
 Wails v2 has no tray of its own, so that part is `fyne.io/systray`. It is pure
 Go on Windows and Linux, a Win32 notification icon and a DBus
