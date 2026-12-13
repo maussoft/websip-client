@@ -16,10 +16,16 @@ set -e
 #                 The 4.0 and 4.1 series are different sonames, so the archive
 #                 is named for the one it was built against and a machine with
 #                 the other one cannot run it.
-#   windows/amd64 cross-compiled, binary and NSIS installer both. Wails' windows
-#                 backend is pure Go, so no C toolchain is involved.
+#                 The .deb asks for the one it was built against.
+#   windows/amd64 cross-compiled, binary and MSI both. Wails' windows backend is
+#                 pure Go, so no C toolchain is involved. Both are signed with
+#                 the Certum certificate of Maussoft B.V., so run "ssctl login"
+#                 first, with a token from the SimplySign mobile app.
 #   darwin        not at all. Wails refuses to cross-compile it and the webview
 #                 code is Objective-C against the macOS SDK.
+#
+# Needs: sudo apt install dpkg-dev wixl msitools zip
+#        go install github.com/mevdschee/simplysign-go/cmd/ssctl@latest
 #
 # So a release cut here carries Linux and Windows. The github workflow builds
 # all four on a tag and keeps them as workflow artifacts; a macOS build has to
@@ -68,6 +74,15 @@ fi
 
 command -v gh >/dev/null || { echo "gh not found, install the github cli"; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "gh is not logged in, run 'gh auth login'"; exit 1; }
+
+for tool in dpkg-deb dpkg-shlibdeps wixl msibuild zip ssctl; do
+  command -v $tool >/dev/null || { echo "$tool not found, see the top of this script"; exit 1; }
+done
+# Nothing is released unsigned. A dry run does not sign, so it only warns.
+if ! ssctl info >/dev/null 2>&1; then
+  echo "ssctl is not logged in, run 'ssctl login'"
+  [ "$dryRun" = "1" ] || exit 1
+fi
 
 # Releases are cut from main, from a clean tree, so that the binaries that are
 # attached to the release are built from the commit that is tagged
@@ -125,10 +140,8 @@ fi
 # ask which one is installed rather than guessing, and say so in the filename
 if pkg-config --exists webkit2gtk-4.0; then
   webkit=4.0
-  tags=()
 else
   webkit=4.1
-  tags=(-tags webkit2_41)
 fi
 
 echo "releasing $latestTag -> $newTag (linux webkit$webkit, windows amd64)"
@@ -145,14 +158,9 @@ dist=dist
 run rm -rf "$dist" build/bin
 run mkdir -p "$dist"
 
-run "$wails" build "${tags[@]}" -trimpath
-run "$wails" build -platform windows/amd64 "${tags[@]}" -trimpath -nsis
-
-# `wails build -nsis` rewrites the committed wails_tools.nsh template with the
-# values it just rendered, and leaves the webview2 bootstrapper it downloaded
-# behind. Neither belongs in a commit.
-run git checkout -- build/windows/installer/wails_tools.nsh
-run rm -rf build/windows/installer/tmp
+# Both put their package in dist. The exe is signed in place before it goes into
+# the MSI, so the zip below has the signed one too.
+run make deb msi SIGN=1 WAILS="$wails"
 
 # ---------------------------------------------------------------------------
 # Package
@@ -161,14 +169,14 @@ run rm -rf build/windows/installer/tmp
 name=websip-client
 linuxArchive="$name-$newVersion-linux-amd64-webkit$webkit.tar.gz"
 windowsArchive="$name-$newVersion-windows-amd64.zip"
-windowsInstaller="$name-$newVersion-windows-amd64-installer.exe"
+windowsInstaller="${name}_${newVersion}_amd64.msi"
+debianPackage="${name}_${newVersion}_$(dpkg --print-architecture).deb"
 
 run tar -C build/bin -czf "$dist/$linuxArchive" "$name"
 run zip -q -j "$dist/$windowsArchive" "build/bin/$name.exe"
-run cp "build/bin/$name-amd64-installer.exe" "$dist/$windowsInstaller"
 
 if [ "$dryRun" != "1" ]; then
-  (cd "$dist" && sha256sum "$linuxArchive" "$windowsArchive" "$windowsInstaller" | sort > SHA256SUMS)
+  (cd "$dist" && sha256sum "$linuxArchive" "$debianPackage" "$windowsArchive" "$windowsInstaller" | sort > SHA256SUMS)
   (cd "$dist" && sha256sum -c --quiet SHA256SUMS)
   echo "checksums verified"
   ls -la "$dist"
@@ -187,6 +195,7 @@ run git push origin main "$newTag"
 
 run gh release create "$newTag" \
   "$dist/$linuxArchive" \
+  "$dist/$debianPackage" \
   "$dist/$windowsArchive" \
   "$dist/$windowsInstaller" \
   "$dist/SHA256SUMS" \

@@ -40,8 +40,8 @@ Or by hand, on a 4.1 machine:
 
     wails build
 
-Add `-nsis` to get an installer that pulls in the WebView2 runtime for
-machines that do not already have it.
+The installer is made on Linux, see below. Windows 11 comes with the WebView2
+runtime; on a machine without it the app offers to download it when it starts.
 
 ### macOS
 
@@ -60,6 +60,29 @@ then notarise:
 hardened runtime the microphone stays silent without it, with no error the
 page can see.
 
+## Packages
+
+    make deb     # dist/websip-client_<v>_amd64.deb
+    make msi     # dist/websip-client_<v>_amd64.msi
+
+Both are made on Linux. They need `dpkg-dev`, `wixl` and `msitools`.
+
+The `.deb` has a menu entry and icons, and reads what it depends on from the
+binary. Built on Ubuntu 24.04 it installs there, on Debian 13 and on anything
+newer.
+
+The `.msi` installs for one user, without admin rights, into
+`%LOCALAPPDATA%\Programs\websip-client`. A newer one replaces an older one, and
+ends the app first if it is running. Up to 1.0.7 the installer was an `.exe`
+that installed for all users in `Program Files`. The `.msi` does not replace
+that one, so remove it first under Installed apps.
+
+`make msi SIGN=1` signs the binary and the installer with
+[ssctl](https://github.com/mevdschee/simplysign-go) and the Certum certificate
+of Maussoft B.V. The key stays in the Certum cloud, so run `ssctl login` first,
+with a token from the SimplySign mobile app. The release script always signs,
+and stops before it changes anything when `ssctl` is not logged in.
+
 ## Releasing
 
     scripts/release.sh [major|minor|build|X.Y.Z] [--dry-run]
@@ -74,8 +97,9 @@ the github release.
 What it attaches, and what it cannot:
 
     websip-client-<v>-linux-amd64-webkit4.1.tar.gz
+    websip-client_<v>_amd64.deb
     websip-client-<v>-windows-amd64.zip
-    websip-client-<v>-windows-amd64-installer.exe
+    websip-client_<v>_amd64.msi
     SHA256SUMS
 
 Windows cross-compiles from Linux, binary and installer both, because Wails'
@@ -276,4 +300,6 @@ own where they bite:
     webview_windows.go  nothing to do, plus the autoplay flag
     frontend/dist/      the loading page, and only the loading page
     build/tray/         the two tray icons, idle and ringing
+    installer/          the Windows installer
+    packaging/debian/   the Debian package
     scripts/release.sh  bump, build, tag, and publish to github

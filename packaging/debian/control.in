@@ -1,0 +1,14 @@
+Package: websip-client
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: Maurits van der Schee <maurits@vdschee.nl>
+Installed-Size: @SIZE@
+Section: net
+Priority: optional
+Depends: @DEPENDS@
+Recommends: gstreamer1.0-plugins-good
+Homepage: https://github.com/maussoft/websip-client
+Description: desktop app for the websip messenger
+ Calls, messages and files in a window of its own. It shows the websip
+ messenger in the WebKitGTK webview of the system, hands it the microphone,
+ and stays in the system tray to ring when a call comes in.

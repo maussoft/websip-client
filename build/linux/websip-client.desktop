@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=websip-client
-Comment=Two party opus calls over a websocket
+Comment=Calls, messages and files
 Exec=websip-client
 Icon=websip-client
 Terminal=false
-Categories=Network;Telephony;
+Categories=Network;InstantMessaging;Telephony;
 StartupWMClass=websip-client

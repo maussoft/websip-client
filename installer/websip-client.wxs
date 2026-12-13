@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  MSI for Windows, built with wixl (msitools) by "make msi".
+  It installs per user, without admin rights, into
+  %LOCALAPPDATA%\Programs\websip-client.
+  The UpgradeCode must never change, so new versions replace old ones.
+-->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="websip-client" Language="1033" Version="$(var.Version)"
+           Manufacturer="Maurits van der Schee" UpgradeCode="6D2B86D4-FC88-4DE5-A094-42CC82681B2A">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser"
+             Description="websip-client $(var.Version)" Comments="Calls, messages and files over a websocket"/>
+    <Media Id="1" Cabinet="websip.cab" EmbedCab="yes"/>
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of websip-client is already installed."/>
+
+    <Icon Id="websip.ico" SourceFile="$(var.IconPath)"/>
+    <Property Id="ARPPRODUCTICON" Value="websip.ico"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/maussoft/websip-client"/>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLDIR" Name="websip-client">
+            <!-- Per-user components need a registry key path, not the file. -->
+            <Component Id="MainExecutable" Guid="*" Win64="yes">
+              <!-- The version must be set: an unversioned file never replaces
+                   the versioned exe of the old install during an upgrade, and
+                   removing the old version then deletes it. -->
+              <File Id="websip_client.exe" Name="websip-client.exe" Source="$(var.ExePath)"
+                    DefaultVersion="$(var.FileVersion)"/>
+              <RemoveFolder Id="RemoveInstallDir" On="uninstall"/>
+              <RegistryValue Root="HKCU" Key="Software\websip-client" Name="exe"
+                             Type="integer" Value="1" KeyPath="yes"/>
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="StartMenuShortcut" Guid="*">
+          <Shortcut Id="websipShortcut" Name="websip-client" Description="Calls, messages and files"
+                    Target="[INSTALLDIR]websip-client.exe" WorkingDirectory="INSTALLDIR"/>
+          <RegistryValue Root="HKCU" Key="Software\websip-client" Name="shortcut"
+                         Type="integer" Value="1" KeyPath="yes"/>
+        </Component>
+      </Directory>
+    </Directory>
+
+    <!-- The app answers a close by going to the tray, so a running copy would
+         keep its exe locked. End it before the installer looks for files in
+         use, which InstallValidate (1400) does. This fails when none is
+         running, and that is fine. -->
+    <Property Id="TASKKILL" Value="taskkill.exe"/>
+    <CustomAction Id="StopApp" Property="TASKKILL" ExeCommand="/F /IM websip-client.exe" Return="ignore"/>
+    <!-- Start the app after an installation or an update, not after a removal. -->
+    <CustomAction Id="LaunchApp" FileKey="websip_client.exe" ExeCommand="" Return="asyncNoWait"/>
+    <InstallExecuteSequence>
+      <Custom Action="StopApp" Sequence="1399"/>
+      <Custom Action="LaunchApp" After="InstallFinalize">NOT REMOVE</Custom>
+    </InstallExecuteSequence>
+
+    <Feature Id="Main" Level="1">
+      <ComponentRef Id="MainExecutable"/>
+      <ComponentRef Id="StartMenuShortcut"/>
+    </Feature>
+  </Product>
+</Wix>
