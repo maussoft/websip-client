@@ -146,6 +146,7 @@ func (a *App) showWindow() {
 	a.visible = true
 	a.mu.Unlock()
 
+	restorePosition()
 	wruntime.Show(a.ctx)
 	wruntime.WindowUnminimise(a.ctx)
 }
@@ -155,6 +156,7 @@ func (a *App) hideWindow() {
 	a.visible = false
 	a.mu.Unlock()
 
+	rememberPosition()
 	wruntime.Hide(a.ctx)
 }
 

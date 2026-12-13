@@ -70,3 +70,8 @@ func grantMicrophoneAccess(host string) {
 	defer C.free(unsafe.Pointer(cHost))
 	C.grant_microphone_access(cHost)
 }
+
+// rememberPosition and restorePosition have nothing to do on macOS, which
+// shows a window where it was hidden.
+func rememberPosition() {}
+func restorePosition()  {}

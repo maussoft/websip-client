@@ -125,6 +125,10 @@ toggles the window, and the right button opens the menu, which is where quitting
 lives. A phone that has been closed still has to be able to ring, which is the
 whole reason for the arrangement.
 
+The window comes back where it was put away. Windows and macOS see to that
+themselves, an X11 window manager does not, so `webview_linux.go` remembers it.
+Wayland does not let a program place its window.
+
 The menu has a Reload too, because a window that is only ever put away keeps the
 page it opened with, for days if need be. It ends a call that is going on.
 
@@ -266,7 +270,7 @@ own where they bite:
     tray.go             the tray icon, its menu, and the ringing icon
     tray_*.go           putting that icon up beside a loop Wails is running
     menu.go             the macOS menu bar, and nothing on the other two
-    webview_linux.go    WebKitGTK: the settings it ships off, and permissions
+    webview_linux.go    WebKitGTK: the settings it ships off, permissions, position
     webview_darwin.go   WKWebView: the media capture delegate method
     webview_windows.go  nothing to do, plus the autoplay flag
     frontend/dist/      the loading page, and only the loading page

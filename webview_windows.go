@@ -21,3 +21,8 @@ func init() {
 // WebView2 into CoreWebView2PermissionStateAllow, so getUserMedia is answered
 // without a prompt. Windows' own microphone privacy setting still applies.
 func grantMicrophoneAccess(host string) {}
+
+// rememberPosition and restorePosition have nothing to do on Windows, which
+// shows a window where it was hidden.
+func rememberPosition() {}
+func restorePosition()  {}

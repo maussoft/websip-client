@@ -120,6 +120,51 @@ static WebKitWebView *find_webview(GtkWidget *widget) {
     return found;
 }
 
+// The window, once install below has found it, and where it was when it was last
+// put away.
+static GtkWindow *main_window;
+static gboolean placed;
+static GdkRectangle place;
+
+static gboolean remember_position_now(gpointer data) {
+    if (main_window == NULL || !gtk_widget_get_visible(GTK_WIDGET(main_window)) ||
+        gtk_window_is_maximized(main_window)) {
+        return G_SOURCE_REMOVE;
+    }
+    gtk_window_get_position(main_window, &place.x, &place.y);
+    gtk_window_get_size(main_window, &place.width, &place.height);
+    placed = TRUE;
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean restore_position_now(gpointer data) {
+    if (!placed || gtk_widget_get_visible(GTK_WIDGET(main_window))) {
+        return G_SOURCE_REMOVE;
+    }
+    // A monitor can be unplugged in the meantime, and a window that comes back
+    // where there is no screen is a window that does not come back.
+    GdkDisplay *display = gtk_widget_get_display(GTK_WIDGET(main_window));
+    for (int i = 0; i < gdk_display_get_n_monitors(display); i++) {
+        GdkRectangle screen;
+        gdk_monitor_get_geometry(gdk_display_get_monitor(display, i), &screen);
+        if (gdk_rectangle_intersect(&screen, &place, NULL)) {
+            gtk_window_move(main_window, place.x, place.y);
+            break;
+        }
+    }
+    return G_SOURCE_REMOVE;
+}
+
+// Wails hides and shows in idle callbacks as well, and those run in the order
+// they were added.
+static void remember_position(void) {
+    gdk_threads_add_idle(remember_position_now, NULL);
+}
+
+static void restore_position(void) {
+    gdk_threads_add_idle(restore_position_now, NULL);
+}
+
 static int attempts_left = 100;
 
 // Wails keeps its GtkWindow and WebKitWebView to itself, so the view is found
@@ -135,6 +180,7 @@ static gboolean install(gpointer data) {
     g_list_free(toplevels);
 
     if (view != NULL) {
+        main_window = GTK_WINDOW(gtk_widget_get_toplevel(GTK_WIDGET(view)));
         configure_webview(view);
         return G_SOURCE_REMOVE;
     }
@@ -149,6 +195,20 @@ static void grant_microphone_access(const char *host) {
 import "C"
 
 import "unsafe"
+
+// rememberPosition notes where the window is, and goes before hiding it. An X11
+// window manager forgets a window that is hidden and finds a new place for it
+// when it is shown. Wails can tell and set a position, but tells it from the
+// corner of the desktop and sets it from the corner of the monitor. On Wayland
+// no program can do either, and this does nothing.
+func rememberPosition() {
+	C.remember_position()
+}
+
+// restorePosition puts the window back there, and goes before showing it.
+func restorePosition() {
+	C.restore_position()
+}
 
 // grantMicrophoneAccess teaches the WebKitGTK view to answer a getUserMedia
 // call from host, which it otherwise refuses without asking anyone.
