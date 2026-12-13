@@ -11,7 +11,7 @@
   "info": {
     "companyName": "Maurits van der Schee",
     "productName": "websip-client",
-    "productVersion": "1.0.2",
+    "productVersion": "1.0.3",
     "copyright": "Copyright © 2026 Maurits van der Schee",
     "comments": "Calls, messages and files over a websocket"
   }
