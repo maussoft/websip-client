@@ -125,6 +125,9 @@ toggles the window, and the right button opens the menu, which is where quitting
 lives. A phone that has been closed still has to be able to ring, which is the
 whole reason for the arrangement.
 
+The menu has a Reload too, because a window that is only ever put away keeps the
+page it opened with, for days if need be. It ends a call that is going on.
+
 Wails v2 has no tray of its own, so that part is `fyne.io/systray`. It is pure
 Go on Windows and Linux, a Win32 notification icon and a DBus
 StatusNotifierItem respectively, so it costs the Windows cross-build nothing.

@@ -158,6 +158,17 @@ func (a *App) hideWindow() {
 	wruntime.Hide(a.ctx)
 }
 
+// reload gets the page from the server again, which a window that is only ever
+// put away would otherwise never do. It ends a call that is going on.
+//
+// It is WindowReloadApp and not WindowReload, because the latter calls a script
+// of Wails that the site does not have. This goes by way of the loading page,
+// which also says so when the site cannot be reached.
+func (a *App) reload() {
+	wruntime.WindowReloadApp(a.ctx)
+	a.showWindow()
+}
+
 // toggleWindow is what clicking the tray icon does. Every hiding and showing in
 // this program goes through the two above, so the flag they keep is a good
 // enough answer to a question Wails will not answer itself.
