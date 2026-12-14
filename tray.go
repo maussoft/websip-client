@@ -5,6 +5,7 @@ import (
 	"runtime"
 
 	"fyne.io/systray"
+	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // The tray icon is where this app actually lives. The window is its guest: it
@@ -86,6 +87,8 @@ func (a *App) trayReady() {
 	show := systray.AddMenuItem("Show", "Bring the phone back up")
 	restart := systray.AddMenuItem("Restart", "Start again with the newest page")
 	systray.AddSeparator()
+	login := systray.AddMenuItemCheckbox("Start on login", "Start in the tray when you log in", autostartEnabled())
+	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quit", "Close the phone")
 
 	a.mu.Lock()
@@ -106,12 +109,27 @@ func (a *App) trayReady() {
 				a.showWindow()
 			case <-restart.ClickedCh:
 				a.reload()
+			case <-login.ClickedCh:
+				a.toggleAutostart(login)
 			case <-quit.ClickedCh:
 				a.quit()
 				return
 			}
 		}
 	}()
+}
+
+// toggleAutostart turns starting on login on or off. The checkmark then shows
+// what the system has, so it does not move when the change did not work.
+func (a *App) toggleAutostart(item *systray.MenuItem) {
+	if err := setAutostart(!item.Checked()); err != nil {
+		wruntime.LogError(a.ctx, "could not change starting on login: "+err.Error())
+	}
+	if autostartEnabled() {
+		item.Check()
+	} else {
+		item.Uncheck()
+	}
 }
 
 // setTrayRinging puts the call in the tray itself, so a notice that was missed

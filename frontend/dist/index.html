@@ -76,9 +76,19 @@
   const status = document.getElementById("status");
   const retry = document.getElementById("retry");
 
-  function fail(message) {
+  // Started on login the network is often not there yet, and the window is put
+  // away where nobody can press the button. So it also tries again by itself.
+  // Go does the waiting, because a webview slows the timers of a hidden page.
+  let attempt = 0;
+
+  async function fail(message) {
     splash.className = "splash failed";
     status.textContent = message;
+
+    const failed = attempt;
+    await window.go.main.App.WaitToRetry();
+    // Unless the button was pressed in the meantime.
+    if (failed === attempt) connect();
   }
 
   // The bindings arrive with the runtime script Wails injects, a moment after
@@ -96,6 +106,7 @@
   }
 
   async function connect() {
+    attempt++;
     splash.className = "splash waiting";
     status.textContent = "Connecting…";
 

@@ -11,6 +11,7 @@ package main
 import (
 	"embed"
 	"net/url"
+	"os"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
@@ -39,7 +40,8 @@ func main() {
 		panic(err)
 	}
 
-	app := NewApp(site)
+	minimized := startMinimized(os.Args[1:])
+	app := NewApp(site, minimized)
 
 	err = wails.Run(&options.App{
 		Title: appName,
@@ -47,7 +49,9 @@ func main() {
 		// The tray is where this app lives, but it opens showing the window:
 		// a phone put away before it has been used once is a phone nobody
 		// knows is running. From then on the close button only puts it away
-		// again, and quitting is done from the tray menu.
+		// again, and quitting is done from the tray menu. Started on login it
+		// goes straight to the tray, nobody having asked for a window.
+		StartHidden:   minimized,
 		OnBeforeClose: app.closeToTray,
 
 		// The size the page was drawn at for a desktop: contacts, the chat, and

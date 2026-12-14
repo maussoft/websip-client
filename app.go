@@ -63,12 +63,12 @@ type App struct {
 	trayStop func()
 }
 
-func NewApp(site *url.URL) *App {
+func NewApp(site *url.URL, minimized bool) *App {
 	app := &App{
 		site: site,
-		// The window opens with the app, so the tray's toggle starts from a
-		// window that is up rather than one that is put away.
-		visible: true,
+		// The tray's toggle starts from a window that is up, unless the app
+		// was started with the window put away.
+		visible: !minimized,
 		// A phone that cannot be reached should say so quickly rather than
 		// leave the user staring at a spinner.
 		client: &http.Client{Timeout: 8 * time.Second},
@@ -112,10 +112,13 @@ func (a *App) shutdown(ctx context.Context) {
 }
 
 // secondInstanceLaunch raises the phone that is already running instead of
-// starting a second one that would register alongside it. With the window
-// starting hidden this is also how a second launch is meant to be used: as a
-// way of asking for the window back.
-func (a *App) secondInstanceLaunch(_ options.SecondInstanceData) {
+// starting a second one that would register alongside it. With the window put
+// away this is also how a second launch is meant to be used: as a way of asking
+// for the window back. A launch that asks for no window does not get one.
+func (a *App) secondInstanceLaunch(data options.SecondInstanceData) {
+	if startMinimized(data.Args) {
+		return
+	}
 	a.showWindow()
 }
 
@@ -148,6 +151,9 @@ func (a *App) showWindow() {
 
 	restorePosition()
 	wruntime.Show(a.ctx)
+	// On macOS the line above brings back an application that was hidden, and
+	// not a window that has never been shown.
+	wruntime.WindowShow(a.ctx)
 	wruntime.WindowUnminimise(a.ctx)
 }
 
@@ -356,4 +362,15 @@ func (a *App) CheckSite() SiteStatus {
 		status.Error = fmt.Sprintf("%s answered %s.", a.site.Host, res.Status)
 	}
 	return status
+}
+
+// retryDelay is how long the loading page leaves between two tries.
+const retryDelay = 10 * time.Second
+
+// WaitToRetry comes back when the loading page should try the site again.
+func (a *App) WaitToRetry() {
+	select {
+	case <-time.After(retryDelay):
+	case <-a.done:
+	}
 }

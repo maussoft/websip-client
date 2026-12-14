@@ -54,9 +54,16 @@
     <CustomAction Id="StopApp" Property="TASKKILL" ExeCommand="/F /IM websip-client.exe" Return="ignore"/>
     <!-- Start the app after an installation or an update, not after a removal. -->
     <CustomAction Id="LaunchApp" FileKey="websip_client.exe" ExeCommand="" Return="asyncNoWait"/>
+    <!-- The app writes its own start on login entry, so the installer does not
+         know of it. Remove it with the app, but not when this is the old
+         version making way for a new one, or every update would turn it off. -->
+    <Property Id="REGEXE" Value="reg.exe"/>
+    <CustomAction Id="RemoveLogin" Property="REGEXE" Return="ignore"
+                  ExeCommand="delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v websip-client /f"/>
     <InstallExecuteSequence>
       <Custom Action="StopApp" Sequence="1399"/>
       <Custom Action="LaunchApp" After="InstallFinalize">NOT REMOVE</Custom>
+      <Custom Action="RemoveLogin" After="InstallInitialize">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
     </InstallExecuteSequence>
 
     <Feature Id="Main" Level="1">

@@ -149,6 +149,20 @@ toggles the window, and the right button opens the menu, which is where quitting
 lives. A phone that has been closed still has to be able to ring, which is the
 whole reason for the arrangement.
 
+"Start on login" in the menu has a checkmark when it is on. The app is then
+started with `--minimized`, which puts it in the tray without showing the
+window. The setting is kept nowhere but in the login entry itself:
+
+- Linux: `~/.config/autostart/websip-client.desktop`
+- Windows: the value `websip-client` under
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Switched off in Task
+  Manager, it shows as off in the menu too.
+- macOS: `~/Library/LaunchAgents/io.github.mevdschee.websip-client.plist`
+
+The entry has the path of the program in it, so after moving the program, turn
+it off and on again. At login the network is often not up yet, so the loading
+page tries again every ten seconds until the site answers.
+
 The window comes back where it was put away. Windows and macOS see to that
 themselves, an X11 window manager does not, so `webview_linux.go` remembers it.
 Wayland does not let a program place its window.
@@ -294,6 +308,8 @@ own where they bite:
     bridge.js           the page's half of the client, injected into the site
     tray.go             the tray icon, its menu, and the ringing icon
     tray_*.go           putting that icon up beside a loop Wails is running
+    autostart.go        the --minimized flag, and what the login entries share
+    autostart_*.go      the login entry of each platform
     menu.go             the macOS menu bar, and nothing on the other two
     webview_linux.go    WebKitGTK: the settings it ships off, permissions, position
     webview_darwin.go   WKWebView: the media capture delegate method
