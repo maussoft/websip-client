@@ -109,10 +109,6 @@ has to come from a Mac. The Linux archive is named for the webkit2gtk series it
 was built against, since the 4.0 and 4.1 sonames are not interchangeable and one
 machine can only produce one of them.
 
-The github workflow builds all four targets on every push and keeps them as
-workflow artifacts. It no longer cuts releases, that being this script's job,
-but it is where a macOS build can be picked up from.
-
 ## Microphone permissions
 
 This is the only interesting part of the app, and it is different on all three

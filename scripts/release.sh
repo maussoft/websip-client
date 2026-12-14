@@ -27,9 +27,8 @@ set -e
 # Needs: sudo apt install dpkg-dev wixl msitools zip
 #        go install github.com/mevdschee/simplysign-go/cmd/ssctl@latest
 #
-# So a release cut here carries Linux and Windows. The github workflow builds
-# all four on a tag and keeps them as workflow artifacts; a macOS build has to
-# be uploaded from a Mac, or pulled from that run.
+# So a release cut here carries Linux and Windows. A macOS build has to be made
+# on a Mac and uploaded from there.
 
 # Run from the root of the repository, whatever the current directory is
 cd "$(dirname "$0")/.."
